@@ -3,6 +3,8 @@ Featherduster is a project to port Haiku to the following architectures:
 
 -RISC-V
 
+-SPARC
+
 -Arm (aarch64 and armv7)
 
 -MIPS
