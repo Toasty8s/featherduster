@@ -1657,6 +1657,9 @@ vm_create_anonymous_area(team_id team, const char *name, addr_t size,
 			doReserveMemory = true;
 			break;
 		case B_ALREADY_WIRED:
+			if (!kernel)
+				return B_NOT_ALLOWED;
+
 			ASSERT(gKernelStartup);
 			// The used memory will already be accounted for.
 			reservedMemory = size;
@@ -2783,8 +2786,17 @@ delete_area(VMAddressSpace* addressSpace, VMArea* area,
 			deletingAddressSpace, ignoreTopCachePageFlags);
 	}
 
-	if (!area->cache->temporary)
-		area->cache->WriteModified();
+	if (!area->cache->temporary) {
+		// Write modified pages from this area only, and skip invoking
+		// vm_test_map_modification(), as we don't care about modifications
+		// in other address spaces.
+		area->cache->Lock();
+		vm_page_write_modified_page_range(area->cache,
+			area->cache_offset / B_PAGE_SIZE,
+			(area->cache_offset + area->Size()) / B_PAGE_SIZE,
+			false);
+		area->cache->Unlock();
+	}
 
 	uint32 allocationFlags = addressSpace == VMAddressSpace::Kernel()
 		? HEAP_DONT_WAIT_FOR_MEMORY | HEAP_DONT_LOCK_KERNEL_SPACE : 0;
